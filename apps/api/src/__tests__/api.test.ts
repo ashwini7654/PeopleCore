@@ -31,6 +31,11 @@ describe("PeopleCore API", () => {
       const ready = await request(app).get("/ready");
       expect(ready.status).toBe(200);
       expect(ready.body.data.status).toBe("ready");
+
+      const metrics = await request(app).get("/metrics");
+      expect(metrics.status).toBe(200);
+      expect(typeof metrics.body.data.requestCount).toBe("number");
+      expect(metrics.body.data.toolCalls).toBeDefined();
     });
   });
 

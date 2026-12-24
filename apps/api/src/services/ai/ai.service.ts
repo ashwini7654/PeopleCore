@@ -1,6 +1,7 @@
 import { config } from "../../lib/config";
 import { BadRequestError, NotFoundError, ServiceUnavailableError } from "../../lib/errors";
 import { logger } from "../../lib/logger";
+import { apiMetrics } from "../../lib/metrics";
 import { recordAuditEvent } from "../../lib/security/access-control";
 import { db } from "../../repositories/memory-store";
 import { AIApprovalRequest, Role } from "../../types/domain";
@@ -166,6 +167,7 @@ export const aiService = {
       db.aiHistory.unshift(entry);
 
       const latencyMs = Date.now() - startedAt;
+      apiMetrics.recordAIRequest(false, Math.max(20, safePrompt.split(/\s+/).length * 2));
       db.aiMetadata.push({
         correlationId: params.correlationId,
         promptVersion: HANDBOOK_PROMPT_VERSION,
@@ -189,6 +191,7 @@ export const aiService = {
       return entry;
     } catch {
       const latencyMs = Date.now() - startedAt;
+      apiMetrics.recordAIRequest(true, 0);
       db.aiMetadata.push({
         correlationId: params.correlationId,
         promptVersion: HANDBOOK_PROMPT_VERSION,
