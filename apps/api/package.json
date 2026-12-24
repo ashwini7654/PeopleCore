@@ -8,7 +8,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "eval:ai": "tsx src/services/ai/evals/run-eval.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
