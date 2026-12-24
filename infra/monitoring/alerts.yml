@@ -1,0 +1,42 @@
+groups:
+  - name: peoplecore-api-and-ai-alerts
+    rules:
+      - alert: PeopleCoreHighAPIErrorRate
+        expr: (peoplecore_api_errors_total / clamp_min(peoplecore_api_requests_total, 1)) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High 5xx error rate on PeopleCore API (> 5%)"
+
+      - alert: PeopleCoreHighP95Latency
+        expr: peoplecore_api_p95_latency_ms > 1000
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PeopleCore API p95 latency exceeded 1000ms"
+
+      - alert: PeopleCoreAIFallbackSpike
+        expr: (peoplecore_ai_fallbacks_total / clamp_min(peoplecore_ai_requests_total, 1)) > 0.25
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI provider fallback rate exceeded 25%"
+
+      - alert: PeopleCoreDailyTokenBudgetWarning
+        expr: peoplecore_ai_tokens_total > 500000
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Daily AI token consumption exceeded 500,000 tokens"
+
+      - alert: PeopleCoreDatabaseReadinessFailure
+        expr: peoplecore_db_ready == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "PeopleCore PostgreSQL readiness check failing"

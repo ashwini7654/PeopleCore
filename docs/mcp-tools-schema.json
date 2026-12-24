@@ -1,0 +1,188 @@
+{
+  "version": "mcp-registry-v1.0.0",
+  "tools": [
+    {
+      "name": "get_employee_summary",
+      "description": "Fetch a role-masked summary for an employee by employee ID.",
+      "mode": "read",
+      "requiresHumanApproval": false,
+      "requiredRoles": [
+        "employee",
+        "manager",
+        "hr_officer",
+        "payroll_specialist",
+        "administrator"
+      ],
+      "timeoutMs": 2000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "employeeId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "required": ["employeeId"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "department": { "type": "string" },
+          "title": { "type": "string" },
+          "status": { "type": "string" },
+          "salaryMasked": { "type": "boolean" },
+          "baseSalary": { "type": ["number", "null"] }
+        },
+        "required": ["id", "name", "department", "title", "status", "salaryMasked"]
+      }
+    },
+    {
+      "name": "get_leave_balance",
+      "description": "Retrieve current leave balances for the authenticated caller.",
+      "mode": "read",
+      "requiresHumanApproval": false,
+      "requiredRoles": [
+        "employee",
+        "manager",
+        "hr_officer",
+        "payroll_specialist",
+        "administrator"
+      ],
+      "timeoutMs": 2000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "leaveType": {
+            "type": "string",
+            "enum": ["Annual", "Sick", "Personal", "Parental"]
+          }
+        },
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "employeeId": { "type": "string" },
+          "balances": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": { "type": "string" },
+                "remainingDays": { "type": "number" },
+                "usedDays": { "type": "number" }
+              },
+              "required": ["type", "remainingDays", "usedDays"]
+            }
+          }
+        },
+        "required": ["employeeId", "balances"]
+      }
+    },
+    {
+      "name": "search_hr_policies",
+      "description": "Search role-scoped HR policy chunks in the PeopleCore knowledge store.",
+      "mode": "read",
+      "requiresHumanApproval": false,
+      "requiredRoles": [
+        "employee",
+        "manager",
+        "hr_officer",
+        "payroll_specialist",
+        "administrator"
+      ],
+      "timeoutMs": 3000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "minLength": 2, "maxLength": 200 }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": { "type": "string" },
+                "sourceReference": { "type": "string" },
+                "content": { "type": "string" }
+              },
+              "required": ["sourceId", "sourceReference", "content"]
+            }
+          }
+        },
+        "required": ["matches"]
+      }
+    },
+    {
+      "name": "create_mock_bank_export",
+      "description": "Generate a sandbox mock ACH bank export file for a payroll run.",
+      "mode": "write",
+      "requiresHumanApproval": true,
+      "requiredRoles": ["hr_officer", "payroll_specialist", "administrator"],
+      "timeoutMs": 3000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payrollRunId": { "type": "string", "minLength": 1 },
+          "format": { "type": "string", "enum": ["csv", "json"], "default": "csv" }
+        },
+        "required": ["payrollRunId"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "exportId": { "type": "string" },
+          "mode": { "type": "string", "const": "SANDBOX_MOCK" },
+          "checksum": { "type": "string" },
+          "idempotentReplay": { "type": "boolean" }
+        },
+        "required": ["exportId", "mode", "checksum", "idempotentReplay"]
+      }
+    },
+    {
+      "name": "send_sandbox_notification",
+      "description": "Send a sandbox mock email or calendar notification.",
+      "mode": "write",
+      "requiresHumanApproval": true,
+      "requiredRoles": [
+        "manager",
+        "hr_officer",
+        "payroll_specialist",
+        "administrator"
+      ],
+      "timeoutMs": 3000,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "recipientEmail": { "type": "string", "format": "email" },
+          "subject": { "type": "string", "minLength": 2, "maxLength": 150 },
+          "body": { "type": "string", "minLength": 2, "maxLength": 1000 },
+          "kind": {
+            "type": "string",
+            "enum": ["email", "calendar_invite"],
+            "default": "email"
+          }
+        },
+        "required": ["recipientEmail", "subject", "body"],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "mode": { "type": "string", "const": "SANDBOX_MOCK" },
+          "status": { "type": "string", "const": "SENT_MOCK" },
+          "idempotentReplay": { "type": "boolean" }
+        },
+        "required": ["id", "mode", "status", "idempotentReplay"]
+      }
+    }
+  ]
+}
