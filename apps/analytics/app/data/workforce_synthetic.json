@@ -1,0 +1,67 @@
+{
+  "departments": [
+    "Engineering",
+    "People Operations",
+    "Finance & Payroll",
+    "Product Design"
+  ],
+  "employees": [
+    { "id": "PC-1001", "department": "People Operations", "role": "administrator", "status": "Active" },
+    { "id": "PC-1011", "department": "Engineering", "role": "manager", "status": "Active" },
+    { "id": "PC-1018", "department": "People Operations", "role": "hr_officer", "status": "Active" },
+    { "id": "PC-1025", "department": "Finance & Payroll", "role": "payroll_specialist", "status": "Active" },
+    { "id": "PC-1042", "department": "Engineering", "role": "employee", "status": "Active" },
+    { "id": "PC-1056", "department": "Product Design", "role": "employee", "status": "On Leave" },
+    { "id": "PC-1063", "department": "Engineering", "role": "employee", "status": "Active" },
+    { "id": "PC-1071", "department": "People Operations", "role": "employee", "status": "Active" },
+    { "id": "PC-1079", "department": "Product Design", "role": "manager", "status": "Active" },
+    { "id": "PC-1088", "department": "Engineering", "role": "employee", "status": "Exited" }
+  ],
+  "attendance_records": [
+    { "department": "Engineering", "period": "2026-11", "status": "Present" },
+    { "department": "Engineering", "period": "2026-11", "status": "Present" },
+    { "department": "Engineering", "period": "2026-11", "status": "Late" },
+    { "department": "Engineering", "period": "2026-12", "status": "Present" },
+    { "department": "Engineering", "period": "2026-12", "status": "Present" },
+    { "department": "Engineering", "period": "2026-12", "status": "Absent" },
+    { "department": "People Operations", "period": "2026-12", "status": "Present" },
+    { "department": "People Operations", "period": "2026-12", "status": "Present" },
+    { "department": "Finance & Payroll", "period": "2026-12", "status": "Present" },
+    { "department": "Product Design", "period": "2026-12", "status": "Late" }
+  ],
+  "leave_records": [
+    { "department": "Engineering", "leave_type": "Annual", "allocated_days": 60, "used_days": 21 },
+    { "department": "Engineering", "leave_type": "Sick", "allocated_days": 30, "used_days": 6 },
+    { "department": "People Operations", "leave_type": "Annual", "allocated_days": 60, "used_days": 15 },
+    { "department": "Finance & Payroll", "leave_type": "Annual", "allocated_days": 20, "used_days": 8 },
+    { "department": "Product Design", "leave_type": "Personal", "allocated_days": 10, "used_days": 4 }
+  ],
+  "monthly_movements": [
+    { "period": "2026-10", "starting_headcount": 44, "hires": 2, "exits": 0 },
+    { "period": "2026-11", "starting_headcount": 46, "hires": 2, "exits": 1 },
+    { "period": "2026-12", "starting_headcount": 47, "hires": 2, "exits": 1 }
+  ],
+  "knowledge_base": [
+    {
+      "source_id": "leave-policy-3.1",
+      "title": "PeopleCore Leave Policy",
+      "section": "Section 3.1 — Annual & Sick Leave",
+      "allowed_roles": ["employee", "manager", "hr_officer", "payroll_specialist", "administrator"],
+      "content": "Full-time employees receive 20 Annual Leave days, 10 Sick Leave days, and 5 Personal days per calendar year."
+    },
+    {
+      "source_id": "payroll-schedule-2.4",
+      "title": "Payroll & Compensation Guide",
+      "section": "Section 2.4 — Monthly Disbursement",
+      "allowed_roles": ["employee", "manager", "hr_officer", "payroll_specialist", "administrator"],
+      "content": "Payroll is processed on the final business day of each month using exact Decimal rounding."
+    },
+    {
+      "source_id": "attrition-sop-4.2",
+      "title": "Workforce Planning & Attrition Guide",
+      "section": "Section 4.2 — Monthly Attrition Formula",
+      "allowed_roles": ["manager", "hr_officer", "payroll_specialist", "administrator"],
+      "content": "Monthly attrition rate is computed as (exits / average_headcount) * 100, where average_headcount is (starting + ending) / 2."
+    }
+  ]
+}
