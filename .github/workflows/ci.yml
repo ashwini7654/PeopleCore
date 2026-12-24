@@ -1,0 +1,180 @@
+name: PeopleCore CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web Frontend (Next.js)
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_AI_ENABLED: "false"
+      NEXT_PUBLIC_API_URL: "http://localhost:4000"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck & Test Web
+        run: |
+          npm --workspace=apps/web run typecheck
+          npm --workspace=apps/web test | tee web-test-summary.txt
+
+      - name: Build Web
+        run: npm --workspace=apps/web run build
+
+      - name: Upload Web Test Summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-test-summary
+          path: web-test-summary.txt
+          if-no-files-found: ignore
+
+  api:
+    name: Core API & AI Quality Gate
+    runs-on: ubuntu-latest
+    env:
+      AI_ENABLED: "true"
+      AI_PROVIDER: "mock"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, Build & Test API
+        run: |
+          npm --workspace=apps/api run typecheck
+          npm --workspace=apps/api run build
+          npm --workspace=apps/api test | tee api-test-summary.txt
+
+      - name: Run Deterministic AI Quality Gate
+        run: npm run eval:ai | tee ai-eval-summary.txt
+
+      - name: Upload API & AI Eval Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-and-ai-eval-summary
+          path: |
+            api-test-summary.txt
+            ai-eval-summary.txt
+          if-no-files-found: ignore
+
+  payroll:
+    name: Payroll Engine (Python Decimal)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/payroll
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/payroll/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Payroll Tests & Benchmark
+        run: |
+          pytest -v | tee payroll-test-summary.txt
+          python scripts/benchmark_payroll.py | tee -a payroll-test-summary.txt
+
+      - name: Upload Payroll Test Summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: payroll-test-summary
+          path: apps/payroll/payroll-test-summary.txt
+          if-no-files-found: ignore
+
+  analytics:
+    name: Workforce Analytics & AI (Python)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/analytics
+    env:
+      AI_PROVIDER: "mock"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/analytics/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Analytics Tests
+        run: python -m pytest -v | tee analytics-test-summary.txt
+
+      - name: Upload Analytics Test Summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: analytics-test-summary
+          path: apps/analytics/analytics-test-summary.txt
+          if-no-files-found: ignore
+
+  infra-check:
+    name: Infrastructure, Migrations & Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify SQL Migrations Exist
+        run: |
+          test -f infra/migrations/V1__core_hrms_schema.sql
+          test -f infra/migrations/V2__ai_rag_pgvector.sql
+          test -f infra/seeds/seed_synthetic.sql
+
+      - name: Validate Docker Compose Configuration
+        run: docker compose -f infra/docker-compose.yml --env-file .env.example config > /dev/null
+
+      - name: Setup Node.js for Dependency Audit
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install & Run Non-Blocking Production Audit
+        run: |
+          npm ci --omit=dev
+          npm audit --omit=dev --audit-level=high || echo "High-severity audit findings require review."
