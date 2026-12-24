@@ -8,6 +8,7 @@ export const aiController = {
       const correlationId = (res.locals.requestId as string) || "unknown";
       const entry = await aiService.askAssistant({
         userId: req.user!.sub,
+        userName: req.user!.name,
         role: req.user!.role,
         prompt: req.body.prompt,
         correlationId,
@@ -31,6 +32,24 @@ export const aiController = {
         req.body.messageId,
         req.body.feedback,
         req.body.correctionNote
+      );
+      return sendSuccess(res, updated, 200);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  listApprovals(_req: Request, res: Response) {
+    return sendSuccess(res, aiService.listApprovals(), 200);
+  },
+
+  decideApproval(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = aiService.decideApproval(
+        String(req.params.id),
+        req.body.decision,
+        req.user!.name,
+        req.user!.role
       );
       return sendSuccess(res, updated, 200);
     } catch (err) {

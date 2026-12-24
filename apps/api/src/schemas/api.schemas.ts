@@ -76,3 +76,11 @@ export const aiFeedbackSchema = z.object({
   feedback: z.enum(["up", "down"]),
   correctionNote: z.string().max(500).optional(),
 });
+
+export const aiApprovalDecisionSchema = z.object({
+  decision: z.enum(["Approved", "Rejected"]),
+});
+
+export const changeRoleSchema = z.object({
+  role: roleEnum,
+});

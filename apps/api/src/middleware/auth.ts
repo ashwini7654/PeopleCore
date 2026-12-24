@@ -2,6 +2,7 @@ import { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { config } from "../lib/config";
 import { ForbiddenError, UnauthorizedError } from "../lib/errors";
+import { recordAuditEvent } from "../lib/security/access-control";
 import { Role } from "../types/domain";
 
 export interface JwtPayload {
@@ -47,6 +48,13 @@ export function requireRole(...allowedRoles: Role[]) {
       return next(new UnauthorizedError("Authentication required."));
     }
     if (!allowedRoles.includes(req.user.role)) {
+      recordAuditEvent({
+        actorName: req.user.name,
+        actorRole: req.user.role,
+        action: "AUTHORIZATION_DENIED",
+        targetEntity: `${req.method} ${req.originalUrl}`,
+        metadataBadge: "Security",
+      });
       return next(
         new ForbiddenError(
           `Role '${req.user.role}' is not authorized for this resource.`

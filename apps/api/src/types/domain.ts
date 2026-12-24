@@ -88,6 +88,7 @@ export interface Employee {
   status: "Active" | "On Leave" | "Onboarding";
   joinedAt: string;
   phone: string;
+  baseSalary?: number;
 }
 
 export interface ShiftRosterEntry {
@@ -231,6 +232,20 @@ export interface DocumentItem {
   fileSize: string;
   owner: string;
   restrictedToRoles?: Role[];
+  isDeleted?: boolean;
+  isRevoked?: boolean;
+}
+
+export interface AIApprovalRequest {
+  id: string;
+  proposedAction: string;
+  summary: string;
+  requestedBy: string;
+  requestedByRole: Role;
+  status: "Pending" | "Approved" | "Rejected";
+  approvedBy?: string;
+  decidedAt?: string;
+  createdAt: string;
 }
 
 export interface AuditLogEntry {

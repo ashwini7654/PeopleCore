@@ -4,6 +4,7 @@ import { authenticate, requireRole } from "../middleware/auth";
 import { validateBody } from "../middleware/validate";
 import {
   attendanceCorrectionSchema,
+  changeRoleSchema,
   createLeaveSchema,
   createSalaryComponentSchema,
   reviewLeaveSchema,
@@ -18,6 +19,13 @@ hrmsRouter.use(authenticate);
 
 // Directory & Org
 hrmsRouter.get("/employees", hrmsController.listEmployees);
+hrmsRouter.get("/employees/:id", hrmsController.getEmployeeById);
+hrmsRouter.patch(
+  "/employees/:id/role",
+  requireRole("hr_officer", "administrator"),
+  validateBody(changeRoleSchema),
+  hrmsController.changeEmployeeRole
+);
 hrmsRouter.get("/departments", hrmsController.listDepartments);
 hrmsRouter.get("/roles", hrmsController.listRoles);
 
@@ -85,6 +93,7 @@ hrmsRouter.patch(
   hrmsController.toggleOnboardingItem
 );
 hrmsRouter.get("/documents", hrmsController.listDocuments);
+hrmsRouter.get("/documents/:id", hrmsController.getDocumentById);
 
 // Audit Logs (restricted to HR / Payroll / Admin)
 hrmsRouter.get(
