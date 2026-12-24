@@ -1,0 +1,17 @@
+# PeopleCore Code Owners
+# All listed paths require peer review from the designated owner group before merge.
+
+# Global fallback
+* @peoplecore/engineering
+
+# Payroll calculation engine & precision rules
+/apps/payroll/** @peoplecore/payroll-eng @peoplecore/security
+
+# Database schema migrations & seed data
+/infra/migrations/** @peoplecore/data-eng @peoplecore/backend-leads
+
+# Security, RBAC, field-level masking & webhook verification
+/apps/api/src/lib/security/** @peoplecore/security @peoplecore/backend-leads
+
+# AI prompts, retrieval, guardrails, workflows & MCP tool schemas
+/apps/api/src/services/ai/** @peoplecore/ai-platform @peoplecore/security
