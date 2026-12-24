@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "eval:ai": "tsx src/services/ai/evals/run-eval.ts"
+    "eval:ai": "tsx src/services/ai/evals/run-eval.ts",
+    "eval:harness": "tsx src/services/ai/evals/eval-harness.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
