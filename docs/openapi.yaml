@@ -1,0 +1,707 @@
+openapi: 3.1.0
+info:
+  title: PeopleCore HRMS & AI Platform API
+  version: 0.1.0
+  description: >
+    REST API for PeopleCore Employee Lifecycle, Attendance, Leave, Payroll,
+    Compliance, Sandbox Integrations, Stateful Agentic Workflows, and MCP Tools.
+servers:
+  - url: http://localhost:4000
+    description: Core HRMS API (apps/api)
+  - url: http://localhost:8001
+    description: Decimal Payroll & Knowledge Pipeline (apps/payroll)
+  - url: http://localhost:8002
+    description: Workforce Analytics & AI Retrieval (apps/analytics)
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    webhookSignature:
+      type: apiKey
+      in: header
+      name: x-webhook-signature
+
+  parameters:
+    RequestIdHeader:
+      name: x-request-id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+      description: Optional correlation ID echoed back in responses and logs.
+    IdempotencyKeyHeader:
+      name: idempotency-key
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 4
+        maxLength: 128
+      description: Optional idempotency key for safe retries on mutating requests.
+
+  schemas:
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+    ErrorObject:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+    ApiEnvelope:
+      type: object
+      required: [success, data, error, requestId, pagination]
+      properties:
+        success:
+          type: boolean
+        data:
+          nullable: true
+        error:
+          nullable: true
+          $ref: "#/components/schemas/ErrorObject"
+        requestId:
+          type: string
+        pagination:
+          nullable: true
+          $ref: "#/components/schemas/PaginationMeta"
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          example: jordan.taylor@peoplecore.io
+        password:
+          type: string
+          example: Password123!
+
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        department:
+          type: string
+          default: Engineering
+        title:
+          type: string
+          default: Team Member
+        role:
+          type: string
+          enum: [employee, manager, hr_officer, payroll_specialist, administrator]
+          default: employee
+
+    AttendanceClockRequest:
+      type: object
+      properties:
+        idempotencyKey:
+          type: string
+        shiftId:
+          type: string
+        timezone:
+          type: string
+          default: America/Los_Angeles
+        workDate:
+          type: string
+          format: date
+        clockTime:
+          type: string
+          example: "09:00"
+
+    LeaveRequestCreate:
+      type: object
+      required: [type, startDate, endDate, reason]
+      properties:
+        type:
+          type: string
+          enum: [Annual, Sick, Personal, Parental]
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          minLength: 5
+
+    LeaveReviewRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [Approved, Rejected]
+        idempotencyKey:
+          type: string
+
+    AIAssistantRequest:
+      type: object
+      required: [prompt]
+      properties:
+        prompt:
+          type: string
+          example: What is our annual leave policy?
+        simulateError:
+          type: boolean
+
+    MCPExecuteRequest:
+      type: object
+      properties:
+        arguments:
+          type: object
+          additionalProperties: true
+        humanApproved:
+          type: boolean
+        idempotencyKey:
+          type: string
+
+  responses:
+    BadRequest:
+      description: Validation failed or request blocked (400)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+    Unauthorized:
+      description: Missing, invalid, or expired credentials (401)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+    Forbidden:
+      description: Insufficient RBAC permissions or missing HITL approval (403)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+    NotFound:
+      description: Resource not found (404)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+    Conflict:
+      description: Date overlap, duplicate run, or terminal state conflict (409)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+    UnprocessableEntity:
+      description: Schema validation error on Python FastAPI services (422)
+      content:
+        application/json:
+          schema:
+            type: object
+    RateLimited:
+      description: AI rate limit exceeded (429)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ApiEnvelope"
+
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      security: []
+      responses:
+        "200":
+          description: Service is healthy
+
+  /ready:
+    get:
+      summary: Readiness probe
+      security: []
+      responses:
+        "200":
+          description: Service is ready
+
+  /api/v1/auth/register:
+    post:
+      summary: Register a new employee account
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Registered with access and refresh tokens
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/auth/login:
+    post:
+      summary: Authenticate with email and password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated successfully
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/refresh:
+    post:
+      summary: Rotate refresh token and issue new access token
+      security: []
+      responses:
+        "200":
+          description: Tokens rotated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke refresh token
+      security: []
+      responses:
+        "200":
+          description: Logged out
+
+  /api/v1/auth/me:
+    get:
+      summary: Get current authenticated user profile
+      responses:
+        "200":
+          description: User profile
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/employees:
+    get:
+      summary: List employees with pagination and role-based salary masking
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: department
+          in: query
+          schema: { type: string }
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Paginated employee list
+
+  /api/v1/employees/{id}:
+    get:
+      summary: Get employee details (salary masked unless owner or HR/Payroll/Admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Employee record
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/employees/{id}/role:
+    patch:
+      summary: Change employee RBAC role (hr_officer, administrator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Role updated and audited
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/departments:
+    get:
+      summary: List organization departments
+      responses:
+        "200":
+          description: Department list
+
+  /api/v1/shifts:
+    get:
+      summary: List shift roster (including overnight shifts)
+      responses:
+        "200":
+          description: Shift roster
+
+  /api/v1/attendance/holidays:
+    get:
+      summary: List configured public holidays
+      responses:
+        "200":
+          description: Holiday calendar
+
+  /api/v1/attendance:
+    get:
+      summary: List attendance logs for current employee
+      responses:
+        "200":
+          description: Attendance logs
+
+  /api/v1/attendance/clock:
+    post:
+      summary: Idempotent clock-in or clock-out
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceClockRequest"
+      responses:
+        "200":
+          description: Clock event recorded or replayed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+
+  /api/v1/attendance/corrections:
+    post:
+      summary: Submit attendance correction request
+      responses:
+        "201":
+          description: Correction submitted
+
+  /api/v1/attendance/corrections/{id}/review:
+    patch:
+      summary: Approve or reject attendance correction (manager, hr_officer, administrator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Correction reviewed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/leave:
+    get:
+      summary: Get leave balances and requests
+      responses:
+        "200":
+          description: Leave overview
+    post:
+      summary: Submit leave request (excludes weekends/holidays, checks overlaps & balance)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveRequestCreate"
+      responses:
+        "201":
+          description: Leave request created
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/leave/{id}/review:
+    patch:
+      summary: Approve or reject leave request with idempotency & HR escalation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveReviewRequest"
+      responses:
+        "200":
+          description: Leave request updated
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/payroll/runs:
+    get:
+      summary: List payroll runs (hr_officer, payroll_specialist, administrator)
+      responses:
+        "200":
+          description: Payroll runs
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/payroll/runs/{id}/approve:
+    post:
+      summary: Approve a pending payroll run
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Payroll run approved
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/payroll/components:
+    get:
+      summary: List salary components (hr_officer, payroll_specialist, administrator)
+      responses:
+        "200":
+          description: Salary components
+    post:
+      summary: Create salary component
+      responses:
+        "201":
+          description: Component created
+
+  /api/v1/payslips:
+    get:
+      summary: List payslips (scoped by role)
+      responses:
+        "200":
+          description: Payslips
+
+  /api/v1/performance:
+    get:
+      summary: Get goals and performance reviews
+      responses:
+        "200":
+          description: Performance overview
+
+  /api/v1/documents:
+    get:
+      summary: List role-authorized documents
+      responses:
+        "200":
+          description: Document list
+
+  /api/v1/documents/{id}:
+    get:
+      summary: Access document metadata (403 + audit log if unauthorized)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Document metadata
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/audit-logs:
+    get:
+      summary: Query append-only audit logs (hr_officer, payroll_specialist, administrator)
+      responses:
+        "200":
+          description: Audit log entries
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/integrations/notify:
+    post:
+      summary: Send idempotent sandbox email or calendar notification
+      responses:
+        "200":
+          description: Sandbox notification result
+
+  /api/v1/integrations/documents/export-url:
+    post:
+      summary: Issue sandbox signed download URL for an authorized document
+      responses:
+        "200":
+          description: Signed URL payload
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/integrations/payroll/bank-export:
+    post:
+      summary: Generate idempotent sandbox bank export file (CSV/JSON)
+      responses:
+        "200":
+          description: Bank export with SHA-256 checksum
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/integrations/webhooks/hr-event:
+    post:
+      summary: Inbound webhook callback verified with HMAC-SHA256
+      security:
+        - webhookSignature: []
+      responses:
+        "200":
+          description: Webhook accepted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/workflows/leave/start:
+    post:
+      summary: Start stateful agentic leave workflow (pauses at AWAIT_HUMAN_APPROVAL)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveRequestCreate"
+      responses:
+        "201":
+          description: Workflow checkpoint created
+
+  /api/v1/workflows/leave/{id}:
+    get:
+      summary: Inspect stateful leave workflow checkpoint and trace
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Workflow state
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/workflows/leave/{id}/approve:
+    post:
+      summary: Human approval/rejection to resume workflow and commit leave idempotently
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Workflow resumed
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/ai/assistant:
+    post:
+      summary: Query policy-grounded AI Assistant (with PII redaction, injection guard, HITL gate)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIAssistantRequest"
+      responses:
+        "200":
+          description: AI response or HITL approval request
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+
+  /api/v1/ai/history:
+    get:
+      summary: Get AI conversation history for current user
+      responses:
+        "200":
+          description: Conversation history
+
+  /api/v1/ai/feedback:
+    post:
+      summary: Submit thumbs up/down feedback and correction note
+      responses:
+        "200":
+          description: Feedback recorded
+
+  /api/v1/ai/approvals:
+    get:
+      summary: List pending and decided AI HITL approval requests
+      responses:
+        "200":
+          description: Approval list
+
+  /api/v1/ai/approvals/{id}/decision:
+    post:
+      summary: Approve or reject an AI HITL proposal (hr_officer, payroll_specialist, administrator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Decision recorded in audit logs
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/mcp/tools:
+    get:
+      summary: List registered MCP-compatible tool manifests and JSON schemas
+      responses:
+        "200":
+          description: Tool manifests
+
+  /api/v1/mcp/tools/{name}/execute:
+    post:
+      summary: Execute a registered MCP tool (write tools require humanApproved=true and idempotencyKey)
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MCPExecuteRequest"
+      responses:
+        "200":
+          description: Validated tool output
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"

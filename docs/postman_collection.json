@@ -1,0 +1,210 @@
+{
+  "info": {
+    "name": "PeopleCore HRMS & AI Platform",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Postman collection for PeopleCore Core API, Payroll Engine, Workforce Analytics, Workflows, Integrations, and MCP Tools."
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "payrollUrl", "value": "http://localhost:8001" },
+    { "key": "analyticsUrl", "value": "http://localhost:8002" },
+    { "key": "token", "value": "" },
+    { "key": "idempotencyKey", "value": "demo-idem-key-001" }
+  ],
+  "item": [
+    {
+      "name": "System & Health",
+      "item": [
+        {
+          "name": "API Health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" }
+        },
+        {
+          "name": "Payroll Health",
+          "request": { "method": "GET", "url": "{{payrollUrl}}/health" }
+        },
+        {
+          "name": "Analytics Health & Metrics",
+          "request": { "method": "GET", "url": "{{analyticsUrl}}/metrics" }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login (Employee)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"jordan.taylor@peoplecore.io\",\"password\":\"Password123!\"}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User (/me)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/auth/me",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Directory & Org",
+      "item": [
+        {
+          "name": "List Employees",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/employees?page=1&limit=20",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "List Departments",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/departments",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Attendance & Shifts",
+      "item": [
+        {
+          "name": "Idempotent Clock-In",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/attendance/clock",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"idempotencyKey\":\"{{idempotencyKey}}\",\"timezone\":\"America/Los_Angeles\"}"
+            }
+          }
+        },
+        {
+          "name": "List Holidays",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/attendance/holidays",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Leave & Workflows",
+      "item": [
+        {
+          "name": "Get Leave Overview",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/leave",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Start Stateful Leave Workflow",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/workflows/leave/start",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\":\"Annual\",\"startDate\":\"2027-04-12\",\"endDate\":\"2027-04-13\",\"reason\":\"Spring break\"}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payroll & Analytics",
+      "item": [
+        {
+          "name": "List Payslips",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/payslips",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Calculate Single Payslip (Python Decimal)",
+          "request": {
+            "method": "POST",
+            "url": "{{payrollUrl}}/api/v1/payroll/calculate",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"employee_id\":\"PC-1042\",\"employee_name\":\"Jordan Taylor\",\"period_label\":\"December 2026\",\"period_start\":\"2026-12-01\",\"period_end\":\"2026-12-31\",\"base_salary\":\"10000.00\"}"
+            }
+          }
+        },
+        {
+          "name": "Workforce Headcount Analytics",
+          "request": {
+            "method": "GET",
+            "url": "{{analyticsUrl}}/api/v1/analytics/headcount"
+          }
+        }
+      ]
+    },
+    {
+      "name": "AI Assistant & MCP Tools",
+      "item": [
+        {
+          "name": "Ask AI Assistant",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/ai/assistant",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"prompt\":\"What is our annual leave policy?\"}"
+            }
+          }
+        },
+        {
+          "name": "List MCP Tools",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/v1/mcp/tools",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }]
+          }
+        },
+        {
+          "name": "Execute MCP Read Tool (get_leave_balance)",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/v1/mcp/tools/get_leave_balance/execute",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"arguments\":{\"leaveType\":\"Annual\"}}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
