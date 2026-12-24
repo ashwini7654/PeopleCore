@@ -1,6 +1,8 @@
 import { NextFunction, Request, Response } from "express";
 import { sendSuccess } from "../lib/envelope";
+import { attendanceEngineService } from "../services/attendance-engine.service";
 import { hrmsService } from "../services/hrms.service";
+import { leaveEngineService } from "../services/leave-engine.service";
 
 export const hrmsController = {
   listEmployees(req: Request, res: Response, next: NextFunction) {
@@ -61,16 +63,27 @@ export const hrmsController = {
   },
 
   listShifts(_req: Request, res: Response) {
-    return sendSuccess(res, hrmsService.listShifts(), 200);
+    return sendSuccess(res, attendanceEngineService.listShifts(), 200);
+  },
+
+  listHolidays(_req: Request, res: Response) {
+    return sendSuccess(res, attendanceEngineService.listHolidays(), 200);
   },
 
   listAttendance(req: Request, res: Response) {
-    return sendSuccess(res, hrmsService.listAttendance(req.user!.employeeId), 200);
+    return sendSuccess(
+      res,
+      attendanceEngineService.listAttendance(req.user!.employeeId),
+      200
+    );
   },
 
   clock(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = hrmsService.clockInOrOut(req.user!.employeeId);
+      const result = attendanceEngineService.clockInOrOut(
+        req.user!.employeeId,
+        req.body
+      );
       return sendSuccess(res, result, 200);
     } catch (err) {
       return next(err);
@@ -79,7 +92,7 @@ export const hrmsController = {
 
   submitCorrection(req: Request, res: Response, next: NextFunction) {
     try {
-      const record = hrmsService.submitAttendanceCorrection(
+      const record = attendanceEngineService.submitCorrection(
         req.user!.employeeId,
         req.body
       );
@@ -89,14 +102,31 @@ export const hrmsController = {
     }
   },
 
+  reviewCorrection(req: Request, res: Response, next: NextFunction) {
+    try {
+      const record = attendanceEngineService.reviewCorrection(
+        String(req.params.id),
+        req.body.decision,
+        req.user!.name,
+        req.user!.role
+      );
+      return sendSuccess(res, record, 200);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   getLeave(req: Request, res: Response) {
-    const data = hrmsService.getLeaveOverview(req.user!.employeeId, req.user!.role);
+    const data = leaveEngineService.getLeaveOverview(
+      req.user!.employeeId,
+      req.user!.role
+    );
     return sendSuccess(res, data, 200);
   },
 
   createLeave(req: Request, res: Response, next: NextFunction) {
     try {
-      const created = hrmsService.createLeaveRequest(
+      const created = leaveEngineService.createLeaveRequest(
         req.user!.employeeId,
         req.user!.name,
         req.user!.department,
@@ -110,13 +140,14 @@ export const hrmsController = {
 
   reviewLeave(req: Request, res: Response, next: NextFunction) {
     try {
-      const updated = hrmsService.reviewLeaveRequest(
+      const result = leaveEngineService.reviewLeaveRequest(
         String(req.params.id),
         req.body.decision,
         req.user!.name,
-        req.user!.role
+        req.user!.role,
+        req.body.idempotencyKey
       );
-      return sendSuccess(res, updated, 200);
+      return sendSuccess(res, result.request, 200);
     } catch (err) {
       return next(err);
     }

@@ -84,3 +84,28 @@ export const aiApprovalDecisionSchema = z.object({
 export const changeRoleSchema = z.object({
   role: roleEnum,
 });
+
+export const clockSchema = z.object({
+  idempotencyKey: z.string().min(4).max(128).optional(),
+  shiftId: z.string().optional(),
+  timezone: z.string().min(2).max(64).default("America/Los_Angeles"),
+  workDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  clockTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+});
+
+export const reviewCorrectionSchema = z.object({
+  decision: z.enum(["Approved", "Rejected"]),
+});
+
+export const reviewLeaveWithIdempotencySchema = z.object({
+  decision: z.enum(["Approved", "Rejected"]),
+  idempotencyKey: z.string().min(4).max(128).optional(),
+});
+
+export const startLeaveWorkflowSchema = createLeaveSchema;
+
+export const approveLeaveWorkflowSchema = z.object({
+  decision: z.enum(["Approved", "Rejected"]),
+  idempotencyKey: z.string().min(4).max(128).optional(),
+  comment: z.string().max(300).optional(),
+});

@@ -41,6 +41,8 @@ export class InMemoryRepository {
   public aiHistory: AIHistoryEntry[] = [];
   public aiMetadata: AIRequestMetadata[] = [];
   public aiApprovals: import("../types/domain").AIApprovalRequest[] = [];
+  public holidays: import("../types/domain").HolidayEntry[] = [];
+  public attendanceIdempotencyIndex = new Map<string, AttendanceRecord>();
 
   constructor() {
     this.seed();
@@ -51,6 +53,12 @@ export class InMemoryRepository {
     this.aiHistory = [];
     this.aiMetadata = [];
     this.aiApprovals = [];
+    this.attendanceIdempotencyIndex.clear();
+    this.holidays = [
+      { date: "2026-12-25", name: "Christmas Day" },
+      { date: "2027-01-01", name: "New Year's Day" },
+      { date: "2027-01-18", name: "Martin Luther King Jr. Day" },
+    ];
 
     this.departments = [
       {

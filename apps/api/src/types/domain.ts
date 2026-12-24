@@ -106,11 +106,21 @@ export interface AttendanceRecord {
   employeeId: string;
   date: string;
   shiftName: string;
+  timezone?: string;
+  isOvernight?: boolean;
+  isHoliday?: boolean;
   clockIn: string | null;
   clockOut: string | null;
+  durationMinutes?: number;
   totalHours: string;
-  status: "Present" | "Late" | "On Leave" | "Correction Pending" | "Weekend";
+  status: "Present" | "Late" | "On Leave" | "Correction Pending" | "Weekend" | "Holiday";
+  idempotencyKey?: string;
   notes?: string;
+}
+
+export interface HolidayEntry {
+  date: string;
+  name: string;
 }
 
 export type LeaveType = "Annual" | "Sick" | "Personal" | "Parental";
@@ -132,8 +142,14 @@ export interface LeaveRequest {
   startDate: string;
   endDate: string;
   days: number;
+  excludedHolidayDates?: string[];
   reason: string;
-  status: "Pending" | "Approved" | "Rejected";
+  status: "Pending" | "Pending HR Escalation" | "Approved" | "Rejected";
+  requiresHrEscalation?: boolean;
+  managerApprovedBy?: string;
+  hrApprovedBy?: string;
+  balanceDeducted?: boolean;
+  approvalIdempotencyKeys?: string[];
   submittedAt: string;
   reviewedBy?: string;
 }

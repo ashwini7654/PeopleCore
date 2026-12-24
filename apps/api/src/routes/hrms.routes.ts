@@ -5,9 +5,11 @@ import { validateBody } from "../middleware/validate";
 import {
   attendanceCorrectionSchema,
   changeRoleSchema,
+  clockSchema,
   createLeaveSchema,
   createSalaryComponentSchema,
-  reviewLeaveSchema,
+  reviewCorrectionSchema,
+  reviewLeaveWithIdempotencySchema,
   selfReviewSchema,
   updateGoalProgressSchema,
 } from "../schemas/api.schemas";
@@ -31,12 +33,19 @@ hrmsRouter.get("/roles", hrmsController.listRoles);
 
 // Attendance & Shifts
 hrmsRouter.get("/shifts", hrmsController.listShifts);
+hrmsRouter.get("/attendance/holidays", hrmsController.listHolidays);
 hrmsRouter.get("/attendance", hrmsController.listAttendance);
-hrmsRouter.post("/attendance/clock", hrmsController.clock);
+hrmsRouter.post("/attendance/clock", validateBody(clockSchema), hrmsController.clock);
 hrmsRouter.post(
   "/attendance/corrections",
   validateBody(attendanceCorrectionSchema),
   hrmsController.submitCorrection
+);
+hrmsRouter.patch(
+  "/attendance/corrections/:id/review",
+  requireRole(...MANAGER_AND_ADMIN_ROLES),
+  validateBody(reviewCorrectionSchema),
+  hrmsController.reviewCorrection
 );
 
 // Leave
@@ -45,7 +54,7 @@ hrmsRouter.post("/leave", validateBody(createLeaveSchema), hrmsController.create
 hrmsRouter.patch(
   "/leave/:id/review",
   requireRole(...MANAGER_AND_ADMIN_ROLES),
-  validateBody(reviewLeaveSchema),
+  validateBody(reviewLeaveWithIdempotencySchema),
   hrmsController.reviewLeave
 );
 
