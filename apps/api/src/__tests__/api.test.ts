@@ -135,8 +135,8 @@ describe("PeopleCore API", () => {
         .set("Authorization", `Bearer ${empToken}`)
         .send({
           type: "Annual",
-          startDate: "2027-04-10",
-          endDate: "2027-04-11",
+          startDate: "2027-04-12",
+          endDate: "2027-04-13",
           reason: "Spring holiday",
         });
       expect(valid.status).toBe(201);
