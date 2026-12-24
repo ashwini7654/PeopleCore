@@ -37,3 +37,13 @@ PeopleCore is an Employee Lifecycle, Attendance, Leave & Payroll Platform (HRMS 
    npm install
    ```
 3. Start individual services as they become available.
+
+## API & AI Documentation
+
+- [OpenAPI 3.1 Specification](docs/openapi.yaml)
+- [Postman Collection](docs/postman_collection.json)
+- [MCP Tool JSON Schemas](docs/mcp-tools-schema.json)
+- [AI, Agent & Tool API Guide](docs/ai-api-guide.md)
+- [Security & AI Threat Model](docs/security-threat-model.md)
+- [CI/CD & AI Quality Gates](docs/ci-cd-and-quality-gates.md)
+
