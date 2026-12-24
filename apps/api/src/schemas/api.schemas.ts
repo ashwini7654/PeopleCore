@@ -1,0 +1,86 @@
+import { z } from "zod";
+
+export const roleEnum = z.enum([
+  "employee",
+  "manager",
+  "hr_officer",
+  "payroll_specialist",
+  "administrator",
+]);
+
+export const registerSchema = z.object({
+  name: z.string().min(2).max(100),
+  email: z.string().email().max(150),
+  password: z.string().min(8).max(100),
+  department: z.string().min(2).max(80).default("Engineering"),
+  title: z.string().min(2).max(100).default("Team Member"),
+  role: roleEnum.default("employee"),
+});
+
+export const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+export const refreshSchema = z.object({
+  refreshToken: z.string().min(10),
+});
+
+export const attendanceCorrectionSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  requestedClockIn: z.string().min(4).max(10),
+  requestedClockOut: z.string().min(4).max(10),
+  reason: z.string().min(5).max(500),
+});
+
+export const createLeaveSchema = z
+  .object({
+    type: z.enum(["Annual", "Sick", "Personal", "Parental"]),
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Start date must be YYYY-MM-DD"),
+    endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "End date must be YYYY-MM-DD"),
+    reason: z.string().min(5).max(500),
+  })
+  .refine((d) => d.endDate >= d.startDate, {
+    message: "End date must be on or after start date.",
+    path: ["endDate"],
+  });
+
+export const reviewLeaveSchema = z.object({
+  decision: z.enum(["Approved", "Rejected"]),
+});
+
+export const createSalaryComponentSchema = z.object({
+  name: z.string().min(2).max(100),
+  code: z.string().min(2).max(30),
+  category: z.enum(["Earning", "Deduction", "Employer Contribution"]),
+  calculationType: z.enum(["Fixed", "Percentage of Base"]),
+  defaultValue: z.string().min(1).max(50),
+  taxable: z.boolean().default(true),
+});
+
+export const updateGoalProgressSchema = z.object({
+  progress: z.number().min(0).max(100),
+});
+
+export const selfReviewSchema = z.object({
+  selfReflection: z.string().min(10).max(2000),
+});
+
+export const aiAssistantRequestSchema = z.object({
+  prompt: z.string().min(2).max(1000),
+  simulateError: z.boolean().optional(),
+});
+
+export const aiFeedbackSchema = z.object({
+  messageId: z.string().min(1),
+  feedback: z.enum(["up", "down"]),
+  correctionNote: z.string().max(500).optional(),
+});
+
+export const aiApprovalDecisionSchema = z.object({
+  decision: z.enum(["Approved", "Rejected"]),
+});
+
+export const changeRoleSchema = z.object({
+  role: roleEnum,
+});
