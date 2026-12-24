@@ -3,6 +3,7 @@ import express from "express";
 import helmet from "helmet";
 import { config } from "./lib/config";
 import { sendSuccess } from "./lib/envelope";
+import { apiMetrics } from "./lib/metrics";
 import { globalErrorHandler, notFoundHandler } from "./middleware/error-handler";
 import { requestIdMiddleware } from "./middleware/request-id";
 import { aiRouter } from "./routes/ai.routes";
@@ -32,6 +33,10 @@ export function createApp() {
 
   app.get("/ready", (_req, res) => {
     return sendSuccess(res, { status: "ready", store: "in-memory" }, 200);
+  });
+
+  app.get("/metrics", (_req, res) => {
+    return sendSuccess(res, apiMetrics.snapshot(), 200);
   });
 
   // API v1 routes

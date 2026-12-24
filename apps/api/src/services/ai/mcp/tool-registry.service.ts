@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../../lib/errors";
+import { apiMetrics } from "../../../lib/metrics";
 import {
   recordAuditEvent,
   serializeEmployeeForViewer,
@@ -291,6 +292,7 @@ export const mcpToolRegistry = {
   }) {
     const tool = TOOL_DEFINITIONS[params.toolName];
     if (!tool) {
+      apiMetrics.recordToolCall("blocked");
       recordAuditEvent({
         actorName: params.userName,
         actorRole: params.role,
@@ -302,6 +304,7 @@ export const mcpToolRegistry = {
     }
 
     if (!tool.requiredRoles.includes(params.role)) {
+      apiMetrics.recordToolCall("blocked");
       recordAuditEvent({
         actorName: params.userName,
         actorRole: params.role,
@@ -360,6 +363,7 @@ export const mcpToolRegistry = {
       });
     }
 
+    apiMetrics.recordToolCall("success");
     return {
       tool: tool.name,
       mode: tool.mode,
