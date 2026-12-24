@@ -1,0 +1,45 @@
+{
+  "version": "hr-knowledge-v1.0.0",
+  "records": [
+    {
+      "source_id": "leave-policy-2026",
+      "title": "PeopleCore Leave Policy",
+      "category": "Policies",
+      "allowed_roles": ["employee", "manager", "hr_officer", "payroll_specialist", "administrator"],
+      "content": "Full-time employees receive 20 days of Annual Leave, 10 days of Sick Leave, and 5 Personal Days per calendar year. Leave requests are checked for date overlaps before routing to managers."
+    },
+    {
+      "source_id": "leave-policy-2026-duplicate",
+      "title": "PeopleCore Leave Policy Copy",
+      "category": "Policies",
+      "allowed_roles": ["employee", "manager"],
+      "content": "Full-time   employees receive 20 days of Annual Leave, 10 days of Sick Leave, and 5 Personal Days per calendar year.   Leave requests are checked for date overlaps before routing to managers."
+    },
+    {
+      "source_id": "payroll-sop-2026",
+      "title": "Payroll Compliance & Disbursement SOP",
+      "category": "Payroll",
+      "allowed_roles": ["hr_officer", "payroll_specialist", "administrator"],
+      "content": "Monthly payroll runs are processed on the final business day of each month using fixed-decimal arithmetic rounded half-up to two decimal places. Locked runs cannot be modified."
+    },
+    {
+      "source_id": "attendance-shifts-2026",
+      "title": "Attendance & Shift Schedule Guide",
+      "category": "Attendance",
+      "allowed_roles": ["employee", "manager", "hr_officer", "administrator"],
+      "content": "Standard Hybrid shifts run 09:00 to 17:30 Monday through Friday. Overnight SRE shifts run 22:00 to 06:00 and are marked clearly on the roster."
+    },
+    {
+      "source_id": "empty-draft",
+      "title": "Empty Draft Policy",
+      "category": "Policies",
+      "allowed_roles": ["employee"],
+      "content": "    "
+    },
+    {
+      "source_id": "malformed-record",
+      "category": "Policies",
+      "content": "Missing title and allowed_roles fields."
+    }
+  ]
+}
