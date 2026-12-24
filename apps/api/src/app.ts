@@ -1,0 +1,43 @@
+import cors from "cors";
+import express from "express";
+import helmet from "helmet";
+import { config } from "./lib/config";
+import { sendSuccess } from "./lib/envelope";
+import { globalErrorHandler, notFoundHandler } from "./middleware/error-handler";
+import { requestIdMiddleware } from "./middleware/request-id";
+import { aiRouter } from "./routes/ai.routes";
+import { authRouter } from "./routes/auth.routes";
+import { hrmsRouter } from "./routes/hrms.routes";
+
+export function createApp() {
+  const app = express();
+
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: config.corsOrigin,
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: "1mb" }));
+  app.use(requestIdMiddleware);
+
+  // Health & Readiness
+  app.get("/health", (_req, res) => {
+    return sendSuccess(res, { status: "ok", service: "peoplecore-api" }, 200);
+  });
+
+  app.get("/ready", (_req, res) => {
+    return sendSuccess(res, { status: "ready", store: "in-memory" }, 200);
+  });
+
+  // API v1 routes
+  app.use("/api/v1/auth", authRouter);
+  app.use("/api/v1/ai", aiRouter);
+  app.use("/api/v1", hrmsRouter);
+
+  app.use(notFoundHandler);
+  app.use(globalErrorHandler);
+
+  return app;
+}
