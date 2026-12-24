@@ -109,3 +109,32 @@ export const approveLeaveWorkflowSchema = z.object({
   idempotencyKey: z.string().min(4).max(128).optional(),
   comment: z.string().max(300).optional(),
 });
+
+export const sandboxNotifySchema = z.object({
+  recipientEmail: z.string().email(),
+  subject: z.string().min(2).max(150),
+  body: z.string().min(2).max(2000),
+  kind: z.enum(["email", "calendar_invite"]).default("email"),
+  eventStartIso: z.string().optional(),
+  eventEndIso: z.string().optional(),
+  idempotencyKey: z.string().min(4).max(128),
+  simulateTransientFailure: z.boolean().optional(),
+});
+
+export const documentExportUrlSchema = z.object({
+  documentId: z.string().min(1),
+  mimeType: z.string().optional(),
+  fileSizeBytes: z.number().int().positive().optional(),
+});
+
+export const bankExportSchema = z.object({
+  payrollRunId: z.string().min(1),
+  format: z.enum(["csv", "json"]).default("csv"),
+  idempotencyKey: z.string().min(4).max(128),
+});
+
+export const mcpExecuteSchema = z.object({
+  arguments: z.record(z.unknown()).default({}),
+  humanApproved: z.boolean().optional(),
+  idempotencyKey: z.string().optional(),
+});

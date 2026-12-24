@@ -8,6 +8,8 @@ import { requestIdMiddleware } from "./middleware/request-id";
 import { aiRouter } from "./routes/ai.routes";
 import { authRouter } from "./routes/auth.routes";
 import { hrmsRouter } from "./routes/hrms.routes";
+import { integrationsRouter } from "./routes/integrations.routes";
+import { mcpRouter } from "./routes/mcp.routes";
 import { workflowRouter } from "./routes/workflow.routes";
 
 export function createApp() {
@@ -36,6 +38,8 @@ export function createApp() {
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/ai", aiRouter);
   app.use("/api/v1/workflows", workflowRouter);
+  app.use("/api/v1/integrations", integrationsRouter);
+  app.use("/api/v1/mcp", mcpRouter);
   app.use("/api/v1", hrmsRouter);
 
   app.use(notFoundHandler);
