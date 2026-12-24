@@ -40,6 +40,7 @@ export class InMemoryRepository {
   public auditLogs: AuditLogEntry[] = [];
   public aiHistory: AIHistoryEntry[] = [];
   public aiMetadata: AIRequestMetadata[] = [];
+  public aiApprovals: import("../types/domain").AIApprovalRequest[] = [];
 
   constructor() {
     this.seed();
@@ -49,6 +50,7 @@ export class InMemoryRepository {
     this.refreshTokens.clear();
     this.aiHistory = [];
     this.aiMetadata = [];
+    this.aiApprovals = [];
 
     this.departments = [
       {
@@ -100,6 +102,7 @@ export class InMemoryRepository {
         status: "Active",
         joinedAt: "2023-04-12",
         phone: "+1 (415) 555-0142",
+        baseSalary: 118000,
       },
       {
         id: "emp-102",
@@ -115,6 +118,7 @@ export class InMemoryRepository {
         status: "Active",
         joinedAt: "2021-02-01",
         phone: "+1 (415) 555-0111",
+        baseSalary: 185000,
       },
       {
         id: "emp-103",

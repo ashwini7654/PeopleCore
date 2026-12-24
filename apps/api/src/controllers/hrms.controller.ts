@@ -10,8 +10,43 @@ export const hrmsController = {
         typeof req.query.department === "string" ? req.query.department : undefined;
       const page = Number(req.query.page || 1);
       const limit = Math.min(100, Math.max(1, Number(req.query.limit || 20)));
-      const result = hrmsService.listEmployees(q, department, page, limit);
+      const result = hrmsService.listEmployees(
+        req.user!.employeeId,
+        req.user!.role,
+        q,
+        department,
+        page,
+        limit
+      );
       return sendSuccess(res, result.items, 200, result.pagination);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  getEmployeeById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const emp = hrmsService.getEmployeeById(
+        String(req.params.id),
+        req.user!.employeeId,
+        req.user!.role,
+        req.user!.name
+      );
+      return sendSuccess(res, emp, 200);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  changeEmployeeRole(req: Request, res: Response, next: NextFunction) {
+    try {
+      const emp = hrmsService.changeEmployeeRole(
+        String(req.params.id),
+        req.body.role,
+        req.user!.name,
+        req.user!.role
+      );
+      return sendSuccess(res, emp, 200);
     } catch (err) {
       return next(err);
     }
@@ -124,7 +159,7 @@ export const hrmsController = {
   listPayslips(req: Request, res: Response) {
     return sendSuccess(
       res,
-      hrmsService.listPayslips(req.user!.employeeId, req.user!.role),
+      hrmsService.listPayslips(req.user!.employeeId, req.user!.role, req.user!.name),
       200
     );
   },
@@ -182,6 +217,19 @@ export const hrmsController = {
       hrmsService.listDocuments(req.user!.role, category, q),
       200
     );
+  },
+
+  getDocumentById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const doc = hrmsService.getDocumentById(
+        String(req.params.id),
+        req.user!.role,
+        req.user!.name
+      );
+      return sendSuccess(res, doc, 200);
+    } catch (err) {
+      return next(err);
+    }
   },
 
   listAuditLogs(req: Request, res: Response) {

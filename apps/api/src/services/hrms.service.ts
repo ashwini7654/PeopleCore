@@ -1,4 +1,9 @@
-import { BadRequestError, ConflictError, NotFoundError } from "../lib/errors";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../lib/errors";
+import {
+  recordAuditEvent,
+  serializeEmployeeForViewer,
+  serializePayslipForViewer,
+} from "../lib/security/access-control";
 import { db } from "../repositories/memory-store";
 import {
   ALL_ROLES,
@@ -19,19 +24,72 @@ function paginate<T>(items: T[], page: number, limit: number): { items: T[]; pag
 }
 
 export const hrmsService = {
-  listEmployees(query?: string, department?: string, page = 1, limit = 20) {
-    const filtered = db.employees.filter((emp) => {
-      const matchesDept = !department || department === "All" || emp.department === department;
-      const q = query?.trim().toLowerCase();
-      const matchesQuery =
-        !q ||
-        emp.name.toLowerCase().includes(q) ||
-        emp.title.toLowerCase().includes(q) ||
-        emp.email.toLowerCase().includes(q) ||
-        emp.employeeCode.toLowerCase().includes(q);
-      return matchesDept && matchesQuery;
-    });
+  listEmployees(
+    viewerEmployeeId: string,
+    viewerRole: Role,
+    query?: string,
+    department?: string,
+    page = 1,
+    limit = 20
+  ) {
+    const filtered = db.employees
+      .filter((emp) => {
+        const matchesDept = !department || department === "All" || emp.department === department;
+        const q = query?.trim().toLowerCase();
+        const matchesQuery =
+          !q ||
+          emp.name.toLowerCase().includes(q) ||
+          emp.title.toLowerCase().includes(q) ||
+          emp.email.toLowerCase().includes(q) ||
+          emp.employeeCode.toLowerCase().includes(q);
+        return matchesDept && matchesQuery;
+      })
+      .map((emp) => serializeEmployeeForViewer(emp, viewerEmployeeId, viewerRole));
     return paginate(filtered, page, limit);
+  },
+
+  getEmployeeById(
+    targetId: string,
+    viewerEmployeeId: string,
+    viewerRole: Role,
+    viewerName: string
+  ) {
+    const emp = db.employees.find((e) => e.id === targetId);
+    if (!emp) throw new NotFoundError("Employee not found.");
+    const serialized = serializeEmployeeForViewer(emp, viewerEmployeeId, viewerRole);
+    if (!serialized.salaryMasked) {
+      recordAuditEvent({
+        actorName: viewerName,
+        actorRole: viewerRole,
+        action: "SALARY_VIEWED",
+        targetEntity: `Employee:${emp.id}`,
+        metadataBadge: "Compensation",
+      });
+    }
+    return serialized;
+  },
+
+  changeEmployeeRole(
+    targetId: string,
+    newRole: Role,
+    actorName: string,
+    actorRole: Role
+  ) {
+    const emp = db.employees.find((e) => e.id === targetId);
+    if (!emp) throw new NotFoundError("Employee not found.");
+    const previousRole = emp.role;
+    emp.role = newRole;
+    const user = db.users.find((u) => u.employeeId === targetId);
+    if (user) user.role = newRole;
+
+    recordAuditEvent({
+      actorName,
+      actorRole,
+      action: "ROLE_CHANGED",
+      targetEntity: `Employee:${emp.id} (${previousRole}->${newRole})`,
+      metadataBadge: "Security",
+    });
+    return emp;
   },
 
   listDepartments() {
@@ -253,11 +311,21 @@ export const hrmsService = {
     return created;
   },
 
-  listPayslips(employeeId: string, role: Role) {
-    if (role === "hr_officer" || role === "payroll_specialist" || role === "administrator") {
-      return db.payslips;
+  listPayslips(employeeId: string, role: Role, actorName: string) {
+    const list =
+      role === "hr_officer" || role === "payroll_specialist" || role === "administrator"
+        ? db.payslips
+        : db.payslips.filter((p) => p.employeeId === employeeId);
+    if (list.length > 0) {
+      recordAuditEvent({
+        actorName,
+        actorRole: role,
+        action: "SALARY_VIEWED",
+        targetEntity: `Payslips:${employeeId}`,
+        metadataBadge: "Payroll",
+      });
     }
-    return db.payslips.filter((p) => p.employeeId === employeeId);
+    return list.map((p) => serializePayslipForViewer(p, employeeId, role));
   },
 
   getPerformance(employeeId: string) {
@@ -298,6 +366,7 @@ export const hrmsService = {
 
   listDocuments(role: Role, category?: string, query?: string) {
     return db.documents.filter((doc) => {
+      if (doc.isDeleted || doc.isRevoked) return false;
       const allowed = !doc.restrictedToRoles || doc.restrictedToRoles.includes(role);
       const matchesCat = !category || category === "All" || doc.category === category;
       const q = query?.trim().toLowerCase();
@@ -305,6 +374,31 @@ export const hrmsService = {
         !q || doc.title.toLowerCase().includes(q) || doc.owner.toLowerCase().includes(q);
       return allowed && matchesCat && matchesQuery;
     });
+  },
+
+  getDocumentById(docId: string, role: Role, actorName: string) {
+    const doc = db.documents.find((d) => d.id === docId);
+    if (!doc || doc.isDeleted || doc.isRevoked) {
+      throw new NotFoundError("Document not found.");
+    }
+    if (doc.restrictedToRoles && !doc.restrictedToRoles.includes(role)) {
+      recordAuditEvent({
+        actorName,
+        actorRole: role,
+        action: "AUTHORIZATION_DENIED",
+        targetEntity: `Document:${doc.id}`,
+        metadataBadge: "Security",
+      });
+      throw new ForbiddenError("You are not authorized to access this document.");
+    }
+    recordAuditEvent({
+      actorName,
+      actorRole: role,
+      action: "DOCUMENT_ACCESSED",
+      targetEntity: `Document:${doc.id}`,
+      metadataBadge: "Documents",
+    });
+    return doc;
   },
 
   listAuditLogs(category?: string, query?: string, page = 1, limit = 25) {
