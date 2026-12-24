@@ -16,6 +16,7 @@
     "lint": "npm --workspaces --if-present run lint",
     "test": "npm --workspaces --if-present run test",
     "typecheck": "npm --workspaces --if-present run typecheck",
-    "eval:ai": "npm --workspace=apps/api run eval:ai"
+    "eval:ai": "npm --workspace=apps/api run eval:ai",
+    "eval:harness": "npm --workspace=apps/api run eval:harness"
   }
 }
