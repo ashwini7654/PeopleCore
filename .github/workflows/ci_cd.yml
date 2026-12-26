@@ -1,10 +1,19 @@
-name: PeopleCore CI
+name: PeopleCore CI/CD
 
 on:
   push:
     branches: [main, dev]
+    tags:
+      - "v*"
   pull_request:
     branches: [main, dev]
+  workflow_dispatch:
+    inputs:
+      run_live_ai_smoke:
+        description: "Run optional live AI provider smoke check"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -197,3 +206,115 @@ jobs:
         run: |
           npm ci --omit=dev
           npm audit --omit=dev --audit-level=high || echo "High-severity audit findings require review."
+
+  build-images:
+    name: Build Docker Image (${{ matrix.service }})
+    needs: [web, api, payroll, analytics, infra-check]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [web, api, payroll, analytics]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.service }} container image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./apps/${{ matrix.service }}
+          file: ./apps/${{ matrix.service }}/Dockerfile
+          push: false
+          tags: peoplecore/${{ matrix.service }}:${{ github.sha }}
+
+  live-ai-smoke:
+    name: Optional Live AI Provider Smoke Check
+    needs: [build-images]
+    if: github.event_name == 'workflow_dispatch' && inputs.run_live_ai_smoke == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Live AI Smoke Check (Secret-Protected)
+        env:
+          AI_ENABLED: "true"
+          AI_PROVIDER: "openai"
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_MODEL: "gpt-4o-mini"
+        run: |
+          if [ -z "$AI_API_KEY" ]; then
+            echo "AI_API_KEY secret is not configured; skipping live provider call."
+            exit 0
+          fi
+          npm run eval:ai
+
+  deploy-production:
+    name: Deploy to EC2 Production
+    needs: [build-images]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy to EC2 via SSH & Docker Compose
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/srv/apps/peoplecore' }}
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "Missing EC2_HOST or EC2_SSH_KEY secret."
+            exit 1
+          fi
+
+          mkdir -p ~/.ssh
+          printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$EC2_HOST" >> ~/.ssh/known_hosts
+
+          REMOTE_USER="${EC2_USER:-ubuntu}"
+
+          ssh -i ~/.ssh/deploy_key "$REMOTE_USER@$EC2_HOST" "mkdir -p '$DEPLOY_PATH'"
+
+          rsync -az --delete \
+            --exclude '.git' \
+            --exclude '.env' \
+            --exclude 'node_modules' \
+            --exclude '.next' \
+            --exclude 'dist' \
+            --exclude '.venv' \
+            --exclude '07-peoplecore.docx' \
+            -e "ssh -i ~/.ssh/deploy_key" \
+            ./ "$REMOTE_USER@$EC2_HOST:$DEPLOY_PATH/"
+
+          ssh -i ~/.ssh/deploy_key "$REMOTE_USER@$EC2_HOST" "
+            set -e
+            cd '$DEPLOY_PATH'
+            if [ ! -f .env ]; then
+              echo 'Missing .env on server at $DEPLOY_PATH/.env'
+              exit 1
+            fi
+            docker compose -f infra/docker-compose.ec2.yml --env-file .env up --build -d
+            docker compose -f infra/docker-compose.ec2.yml ps
+          "
+
+      - name: Verify Live HTTPS Health Check
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 https://peoplecore.gatego.in/health
