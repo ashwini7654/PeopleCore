@@ -1,3 +1,4 @@
+import { getAccessToken, tryApiRequest } from "@/lib/api/http";
 import {
   DEFAULT_NOTIFICATIONS,
   MOCK_ATTENDANCE,
@@ -59,6 +60,13 @@ const delay = (ms = 60) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const hrmsApi = {
   async getEmployees(query?: string, department?: string): Promise<Employee[]> {
+    if (getAccessToken()) {
+      const params = new URLSearchParams();
+      if (query) params.set("q", query);
+      if (department && department !== "All") params.set("department", department);
+      const live = await tryApiRequest<Employee[]>(`/api/v1/employees?${params.toString()}`);
+      if (live.ok) return live.data;
+    }
     await delay();
     return MOCK_EMPLOYEES.filter((emp) => {
       const matchesDept = !department || department === "All" || emp.department === department;
@@ -228,11 +236,48 @@ export const hrmsApi = {
   },
 
   async getPayrollRuns(): Promise<PayrollRun[]> {
+    if (getAccessToken()) {
+      const live = await tryApiRequest<PayrollRun[]>("/api/v1/payroll/runs");
+      if (live.ok) return live.data;
+    }
     await delay();
     return [...payrollRunStore];
   },
 
+  async executePayrollRun(periodLabel: string, payDate: string): Promise<PayrollRun> {
+    if (getAccessToken()) {
+      const live = await tryApiRequest<PayrollRun>("/api/v1/payroll/runs", {
+        method: "POST",
+        headers: { "Idempotency-Key": `ui-${periodLabel}` },
+        body: JSON.stringify({ periodLabel, payDate }),
+      });
+      if (live.ok) return live.data;
+      if (!live.unreachable && live.message) throw new Error(live.message);
+    }
+    await delay();
+    const existing = payrollRunStore.find((r) => r.periodLabel === periodLabel);
+    if (existing) return existing;
+    const created: PayrollRun = {
+      id: `pr-${Date.now()}`,
+      periodLabel,
+      payDate,
+      employeeCount: MOCK_EMPLOYEES.length,
+      grossTotal: 74200,
+      deductionsTotal: 18550,
+      netTotal: 55650,
+      status: "Pending Approval",
+    };
+    payrollRunStore = [created, ...payrollRunStore];
+    return created;
+  },
+
   async approvePayrollRun(id: string): Promise<PayrollRun> {
+    if (getAccessToken()) {
+      const live = await tryApiRequest<PayrollRun>(`/api/v1/payroll/runs/${id}/approve`, {
+        method: "POST",
+      });
+      if (live.ok) return live.data;
+    }
     await delay();
     let updated: PayrollRun | undefined;
     payrollRunStore = payrollRunStore.map((run) => {

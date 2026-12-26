@@ -40,6 +40,33 @@ export const hrmsController = {
     }
   },
 
+  createEmployee(req: Request, res: Response, next: NextFunction) {
+    try {
+      const created = hrmsService.createEmployee(
+        req.body,
+        req.user!.name,
+        req.user!.role
+      );
+      return sendSuccess(res, created, 201);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  offboardEmployee(req: Request, res: Response, next: NextFunction) {
+    try {
+      const updated = hrmsService.offboardEmployee(
+        String(req.params.id),
+        req.body,
+        req.user!.name,
+        req.user!.role
+      );
+      return sendSuccess(res, updated, 200);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   changeEmployeeRole(req: Request, res: Response, next: NextFunction) {
     try {
       const emp = hrmsService.changeEmployeeRole(
@@ -155,6 +182,23 @@ export const hrmsController = {
 
   listPayrollRuns(_req: Request, res: Response) {
     return sendSuccess(res, hrmsService.listPayrollRuns(), 200);
+  },
+
+  async executePayrollRun(req: Request, res: Response, next: NextFunction) {
+    try {
+      const headerKey =
+        typeof req.headers["idempotency-key"] === "string"
+          ? req.headers["idempotency-key"]
+          : undefined;
+      const result = await hrmsService.executePayrollRun(
+        { ...req.body, idempotencyKey: req.body.idempotencyKey || headerKey },
+        req.user!.name,
+        req.user!.role
+      );
+      return sendSuccess(res, result.run, result.deduplicated ? 200 : 201);
+    } catch (err) {
+      return next(err);
+    }
   },
 
   approvePayrollRun(req: Request, res: Response, next: NextFunction) {

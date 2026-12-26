@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { clearAuthTokens, setAuthTokens, tryApiRequest } from "@/lib/api/http";
 import { ROLE_DEFAULT_USER } from "@/lib/mock-data";
 import { AuthUser, UserRole } from "@/types/hrms";
 
@@ -48,11 +49,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (saved) {
         setUser(JSON.parse(saved) as AuthUser);
       } else {
-        // Default demo session so authenticated routes can be previewed smoothly
-        setUser(employeeToAuthUser("Employee"));
+        setUser(null);
       }
     } catch {
-      setUser(employeeToAuthUser("Employee"));
+      setUser(null);
     } finally {
       setIsLoading(false);
     }
@@ -71,19 +71,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const syncLiveSession = async (email: string, password = "Password123!") => {
+    const res = await tryApiRequest<{
+      accessToken: string;
+      refreshToken: string;
+    }>("/api/v1/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    });
+    if (res.ok) {
+      setAuthTokens(res.data.accessToken, res.data.refreshToken);
+    }
+  };
+
   const login = (email: string, role: UserRole) => {
-    persistUser(employeeToAuthUser(role, { email }));
+    const userObj = employeeToAuthUser(role, { email });
+    persistUser(userObj);
+    void syncLiveSession(email || userObj.email);
   };
 
   const signup = (name: string, email: string, role: UserRole, department = "Engineering") => {
-    persistUser(employeeToAuthUser(role, { name, email, department }));
+    const userObj = employeeToAuthUser(role, { name, email, department });
+    persistUser(userObj);
+    void tryApiRequest<{ accessToken: string; refreshToken: string }>("/api/v1/auth/register", {
+      method: "POST",
+      body: JSON.stringify({
+        name,
+        email,
+        password: "Password123!",
+        department,
+        role: role.toLowerCase().replace(/\s+/g, "_"),
+      }),
+    }).then((res) => {
+      if (res.ok) {
+        setAuthTokens(res.data.accessToken, res.data.refreshToken);
+      }
+    });
   };
 
   const switchRole = (role: UserRole) => {
-    persistUser(employeeToAuthUser(role));
+    const userObj = employeeToAuthUser(role);
+    persistUser(userObj);
+    void syncLiveSession(userObj.email);
   };
 
   const logout = () => {
+    clearAuthTokens();
     persistUser(null);
   };
 

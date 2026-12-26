@@ -138,3 +138,26 @@ export const mcpExecuteSchema = z.object({
   humanApproved: z.boolean().optional(),
   idempotencyKey: z.string().optional(),
 });
+
+export const createEmployeeSchema = z.object({
+  name: z.string().min(2).max(100),
+  email: z.string().email().max(150),
+  title: z.string().min(2).max(100),
+  department: z.string().min(2).max(80),
+  managerName: z.string().min(2).max(100).default("Elena Vance"),
+  location: z.string().min(2).max(100).default("Remote"),
+  employmentType: z.enum(["Full-Time", "Part-Time", "Contract"]).default("Full-Time"),
+  role: roleEnum.default("employee"),
+  baseSalary: z.number().nonnegative().default(95000),
+});
+
+export const offboardEmployeeSchema = z.object({
+  lastWorkingDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  reason: z.string().min(3).max(500),
+});
+
+export const executePayrollRunSchema = z.object({
+  periodLabel: z.string().min(3).max(60),
+  payDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pay date must be YYYY-MM-DD"),
+  idempotencyKey: z.string().min(4).max(128).optional(),
+});

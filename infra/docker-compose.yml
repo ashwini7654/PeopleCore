@@ -160,6 +160,30 @@ services:
           cpus: "1.0"
           memory: 768M
 
+  worker:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-peoplecore}:${POSTGRES_PASSWORD:-peoplecore_dev}@postgres:5432/${POSTGRES_DB:-peoplecore}
+      REDIS_URL: redis://redis:6379/0
+      WORKER_POLL_MS: ${WORKER_POLL_MS:-5000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend-net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
 networks:
   frontend-net:
     driver: bridge

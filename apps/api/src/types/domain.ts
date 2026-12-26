@@ -85,7 +85,7 @@ export interface Employee {
   managerName: string;
   location: string;
   employmentType: "Full-Time" | "Part-Time" | "Contract";
-  status: "Active" | "On Leave" | "Onboarding";
+  status: "Active" | "On Leave" | "Onboarding" | "Offboarding" | "Inactive";
   joinedAt: string;
   phone: string;
   baseSalary?: number;
@@ -163,6 +163,7 @@ export interface PayrollRun {
   deductionsTotal: number;
   netTotal: number;
   status: "Processed" | "Pending Approval" | "Locked" | "Draft";
+  idempotencyKey?: string;
 }
 
 export interface SalaryComponent {

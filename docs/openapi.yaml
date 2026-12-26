@@ -329,6 +329,54 @@ paths:
       responses:
         "200":
           description: Paginated employee list
+    post:
+      summary: Create and onboard a new employee (hr_officer, administrator)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, title, department]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                title: { type: string }
+                department: { type: string }
+                baseSalary: { type: number }
+      responses:
+        "201":
+          description: Employee created and onboarding checklist initialized
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/employees/{id}/offboard:
+    post:
+      summary: Initiate employee offboarding (hr_officer, administrator)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lastWorkingDate, reason]
+              properties:
+                lastWorkingDate: { type: string, format: date }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Employee marked as Offboarding with checklist created
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
 
   /api/v1/employees/{id}:
     get:
@@ -471,6 +519,31 @@ paths:
       responses:
         "200":
           description: Payroll runs
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      summary: Execute an idempotent payroll run for a pay period (hr_officer, payroll_specialist, administrator)
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [periodLabel, payDate]
+              properties:
+                periodLabel: { type: string }
+                payDate: { type: string, format: date }
+                idempotencyKey: { type: string }
+      responses:
+        "201":
+          description: Payroll run created and payslips generated
+        "200":
+          description: Idempotent replay — existing payroll run returned without duplicates
         "403":
           $ref: "#/components/responses/Forbidden"
 

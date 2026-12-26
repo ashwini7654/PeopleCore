@@ -1,11 +1,17 @@
 import dotenv from "dotenv";
+import path from "path";
 
+dotenv.config({ path: path.resolve(__dirname, "../../../../.env") });
 dotenv.config();
 
 export const config = {
   port: Number(process.env.API_PORT || 4000),
   nodeEnv: process.env.NODE_ENV || "development",
   corsOrigin: process.env.CORS_ORIGIN || "http://localhost:3000",
+  databaseUrl: process.env.DATABASE_URL || "",
+  redisUrl: process.env.REDIS_URL || "",
+  payrollServiceUrl: process.env.PAYROLL_SERVICE_URL || "",
+  analyticsServiceUrl: process.env.ANALYTICS_SERVICE_URL || "",
   jwtSecret: process.env.JWT_SECRET || "dev-only-peoplecore-jwt-secret-change-me",
   jwtRefreshSecret:
     process.env.JWT_REFRESH_SECRET || "dev-only-peoplecore-refresh-secret-change-me",

@@ -1,0 +1,160 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: peoplecore-redis
+    restart: unless-stopped
+    networks:
+      - peoplecore_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  payroll:
+    build:
+      context: ../apps/payroll
+      dockerfile: Dockerfile
+    container_name: peoplecore-payroll
+    restart: unless-stopped
+    networks:
+      - peoplecore_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+
+  analytics:
+    build:
+      context: ../apps/analytics
+      dockerfile: Dockerfile
+    container_name: peoplecore-analytics
+    restart: unless-stopped
+    environment:
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+    networks:
+      - peoplecore_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "0.75"
+          memory: 512M
+
+  api:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: peoplecore-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_PORT: 4000
+      CORS_ORIGIN: https://peoplecore.gatego.in
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: redis://peoplecore-redis:6379/0
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      WEBHOOK_SECRET: ${WEBHOOK_SECRET}
+      PAYROLL_SERVICE_URL: http://peoplecore-payroll:8001
+      ANALYTICS_SERVICE_URL: http://peoplecore-analytics:8002
+      AI_ENABLED: ${AI_ENABLED:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      AI_BASE_URL: ${AI_BASE_URL:-https://api.openai.com/v1}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
+    depends_on:
+      redis:
+        condition: service_healthy
+      payroll:
+        condition: service_healthy
+      analytics:
+        condition: service_healthy
+    networks:
+      - peoplecore_net
+      - proxy_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/health').then(r => { if (!r.ok) process.exit(1); })"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  worker:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: peoplecore-worker
+    command: ["node", "dist/worker.js"]
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: redis://peoplecore-redis:6379/0
+      WORKER_POLL_MS: ${WORKER_POLL_MS:-5000}
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - peoplecore_net
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+  web:
+    build:
+      context: ../apps/web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: https://peoplecore.gatego.in
+        NEXT_PUBLIC_AI_ENABLED: ${NEXT_PUBLIC_AI_ENABLED:-true}
+    container_name: peoplecore-web
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: https://peoplecore.gatego.in
+      NEXT_PUBLIC_AI_ENABLED: ${NEXT_PUBLIC_AI_ENABLED:-true}
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - proxy_net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/').then(r => { if (!r.ok) process.exit(1); })"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+networks:
+  peoplecore_net:
+    driver: bridge
+  proxy_net:
+    external: true

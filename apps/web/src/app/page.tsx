@@ -107,9 +107,11 @@ export default function LandingPage() {
       <header className="border-b border-slate-200/80 bg-white/95 backdrop-blur sticky top-0 z-30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-brand-600 text-white flex items-center justify-center font-bold shadow-sm">
-              <Users className="h-5 w-5" />
-            </div>
+            <img
+              src="/peoplecore-logo.png"
+              alt="PeopleCore"
+              className="h-9 w-9 rounded-xl object-cover shadow-sm"
+            />
             <span className="text-xl font-bold tracking-tight text-slate-900">
               PeopleCore
             </span>
@@ -363,8 +365,8 @@ export default function LandingPage() {
               <li><Link href="/login" className="hover:text-slate-900">Sign in</Link></li>
               <li><Link href="/signup" className="hover:text-slate-900">Create account</Link></li>
               <li><Link href="/settings" className="hover:text-slate-900">Preferences</Link></li>
-              <li className="inline-flex items-center gap-1 text-slate-400">
-                <History className="h-3 w-3" /> Synthetic Demo Data
+              <li className="inline-flex items-center gap-1 text-slate-500">
+                <ShieldCheck className="h-3 w-3 text-emerald-600" /> Enterprise RBAC &amp; Audit Ready
               </li>
             </ul>
           </div>

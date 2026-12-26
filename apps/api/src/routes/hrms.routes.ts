@@ -6,8 +6,11 @@ import {
   attendanceCorrectionSchema,
   changeRoleSchema,
   clockSchema,
+  createEmployeeSchema,
   createLeaveSchema,
   createSalaryComponentSchema,
+  executePayrollRunSchema,
+  offboardEmployeeSchema,
   reviewCorrectionSchema,
   reviewLeaveWithIdempotencySchema,
   selfReviewSchema,
@@ -21,7 +24,19 @@ hrmsRouter.use(authenticate);
 
 // Directory & Org
 hrmsRouter.get("/employees", hrmsController.listEmployees);
+hrmsRouter.post(
+  "/employees",
+  requireRole("hr_officer", "administrator"),
+  validateBody(createEmployeeSchema),
+  hrmsController.createEmployee
+);
 hrmsRouter.get("/employees/:id", hrmsController.getEmployeeById);
+hrmsRouter.post(
+  "/employees/:id/offboard",
+  requireRole("hr_officer", "administrator"),
+  validateBody(offboardEmployeeSchema),
+  hrmsController.offboardEmployee
+);
 hrmsRouter.patch(
   "/employees/:id/role",
   requireRole("hr_officer", "administrator"),
@@ -63,6 +78,12 @@ hrmsRouter.get(
   "/payroll/runs",
   requireRole(...HR_PAYROLL_ADMIN_ROLES),
   hrmsController.listPayrollRuns
+);
+hrmsRouter.post(
+  "/payroll/runs",
+  requireRole(...HR_PAYROLL_ADMIN_ROLES),
+  validateBody(executePayrollRunSchema),
+  hrmsController.executePayrollRun
 );
 hrmsRouter.post(
   "/payroll/runs/:id/approve",

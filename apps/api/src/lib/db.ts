@@ -12,11 +12,15 @@ export function getPool(): Pool | null {
     return null;
   }
   if (!pool) {
+    const connStr = process.env.DATABASE_URL!;
+    const useSsl =
+      connStr.includes("sslmode=require") || connStr.includes("rds.amazonaws.com");
     pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: connStr,
       max: 10,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 3_000,
+      connectionTimeoutMillis: 5_000,
+      ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });
     pool.on("error", (err) => {
       logger.error("pg_pool_error", { message: err.message });

@@ -1,3 +1,4 @@
+import { getAccessToken, tryApiRequest } from "@/lib/api/http";
 import { AISourceReference, UserRole } from "@/types/hrms";
 
 export interface AIStreamCallbacks {
@@ -133,7 +134,30 @@ export async function streamAssistantResponse(
     return;
   }
 
-  const { text, sources } = findGroundedResponse(prompt, role);
+  let { text, sources } = findGroundedResponse(prompt, role);
+
+  if (getAccessToken()) {
+    const live = await tryApiRequest<{
+      answer: string;
+      sources?: AISourceReference[];
+    }>("/api/v1/ai/assistant", {
+      method: "POST",
+      body: JSON.stringify({ prompt }),
+      signal,
+    });
+    if (live.ok) {
+      if (live.data.answer) {
+        text = live.data.answer;
+        if (live.data.sources && live.data.sources.length > 0) {
+          sources = live.data.sources;
+        }
+      }
+    } else if (!live.unreachable && live.message) {
+      callbacks.onError(live.message);
+      return;
+    }
+  }
+
   const words = text.split(" ");
   let accumulated = "";
 

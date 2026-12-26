@@ -44,9 +44,11 @@ export default function LoginPage() {
     <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <Link href="/" className="flex items-center justify-center gap-2.5">
-          <div className="h-10 w-10 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm">
-            <Users className="h-5 w-5" />
-          </div>
+          <img
+            src="/peoplecore-logo.png"
+            alt="PeopleCore"
+            className="h-10 w-10 rounded-xl object-cover shadow-sm"
+          />
           <span className="text-2xl font-bold text-slate-900 tracking-tight">
             PeopleCore
           </span>
@@ -113,7 +115,7 @@ export default function LoginPage() {
 
             <div>
               <label htmlFor="role" className="block text-sm font-medium text-slate-700">
-                Demo Role Persona
+                Workspace Role
               </label>
               <div className="mt-1.5 relative">
                 <Shield className="h-4 w-4 text-slate-400 absolute left-3.5 top-3" />
@@ -132,7 +134,7 @@ export default function LoginPage() {
                 </select>
               </div>
               <p className="mt-1 text-xs text-slate-500">
-                You can also switch roles anytime from the top bar.
+                Sign in with your organization credentials to access your role workspace.
               </p>
             </div>
 

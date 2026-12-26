@@ -71,7 +71,9 @@ jobs:
           npm --workspace=apps/api test | tee api-test-summary.txt
 
       - name: Run Deterministic AI Quality Gate
-        run: npm run eval:ai | tee ai-eval-summary.txt
+        run: |
+          npm run eval:ai | tee ai-eval-summary.txt
+          npm run eval:harness | tee -a ai-eval-summary.txt
 
       - name: Upload API & AI Eval Artifacts
         if: always()
@@ -156,15 +158,32 @@ jobs:
   infra-check:
     name: Infrastructure, Migrations & Security Audit
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: peoplecore
+          POSTGRES_PASSWORD: peoplecore_dev
+          POSTGRES_DB: peoplecore
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify SQL Migrations Exist
+      - name: Verify SQL Migrations & Seed Apply Cleanly
         run: |
           test -f infra/migrations/V1__core_hrms_schema.sql
           test -f infra/migrations/V2__ai_rag_pgvector.sql
           test -f infra/seeds/seed_synthetic.sql
+          PGPASSWORD=peoplecore_dev psql -h localhost -U peoplecore -d peoplecore -f infra/migrations/V1__core_hrms_schema.sql
+          PGPASSWORD=peoplecore_dev psql -h localhost -U peoplecore -d peoplecore -f infra/migrations/V2__ai_rag_pgvector.sql
+          PGPASSWORD=peoplecore_dev psql -h localhost -U peoplecore -d peoplecore -f infra/seeds/seed_synthetic.sql
 
       - name: Validate Docker Compose Configuration
         run: docker compose -f infra/docker-compose.yml --env-file .env.example config > /dev/null

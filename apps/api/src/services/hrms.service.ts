@@ -1,10 +1,17 @@
+import { config } from "../lib/config";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../lib/errors";
+import { enqueueBackgroundJob } from "../lib/redis";
 import {
   recordAuditEvent,
   serializeEmployeeForViewer,
   serializePayslipForViewer,
 } from "../lib/security/access-control";
 import { db } from "../repositories/memory-store";
+import {
+  persistAuditLogToPg,
+  persistEmployeeToPg,
+  persistPayrollRunToPg,
+} from "../repositories/pg-store";
 import {
   ALL_ROLES,
   LeaveType,
@@ -67,6 +74,110 @@ export const hrmsService = {
       });
     }
     return serialized;
+  },
+
+  createEmployee(
+    input: {
+      name: string;
+      email: string;
+      title: string;
+      department: string;
+      managerName: string;
+      location: string;
+      employmentType: "Full-Time" | "Part-Time" | "Contract";
+      role: Role;
+      baseSalary: number;
+    },
+    actorName: string,
+    actorRole: Role
+  ) {
+    if (db.employees.some((e) => e.email.toLowerCase() === input.email.toLowerCase())) {
+      throw new ConflictError("An employee with this email already exists.");
+    }
+    const id = `emp-${Date.now()}`;
+    const employeeCode = `PC-${1000 + db.employees.length + 1}`;
+    const created = {
+      id,
+      employeeCode,
+      name: input.name,
+      email: input.email.toLowerCase(),
+      role: input.role,
+      title: input.title,
+      department: input.department,
+      managerName: input.managerName,
+      location: input.location,
+      employmentType: input.employmentType,
+      status: "Onboarding" as const,
+      joinedAt: new Date().toISOString().slice(0, 10),
+      phone: "+1 (555) 019-0000",
+      baseSalary: input.baseSalary,
+    };
+    db.employees.unshift(created);
+    db.leaveBalances[id] = [
+      { type: "Annual", totalDays: 20, usedDays: 0, pendingDays: 0, remainingDays: 20 },
+      { type: "Sick", totalDays: 10, usedDays: 0, pendingDays: 0, remainingDays: 10 },
+      { type: "Personal", totalDays: 5, usedDays: 0, pendingDays: 0, remainingDays: 5 },
+    ];
+    db.onboardingCases.unshift({
+      id: `onb-${Date.now()}`,
+      employeeName: created.name,
+      employeeCode: created.employeeCode,
+      title: created.title,
+      department: created.department,
+      type: "Onboarding",
+      targetDate: created.joinedAt,
+      items: [
+        { id: `item-${Date.now()}-1`, title: "Provision SSO & Workspace Email", owner: "IT", completed: false, dueLabel: "Day 1" },
+        { id: `item-${Date.now()}-2`, title: "Sign Employee Handbook & NDA", owner: "HR", completed: false, dueLabel: "Day 1" },
+      ],
+    });
+    void persistEmployeeToPg(created);
+    const audit = recordAuditEvent({
+      actorName,
+      actorRole,
+      action: "EMPLOYEE_CREATED",
+      targetEntity: `Employee:${created.id}`,
+      metadataBadge: "Directory",
+    });
+    void persistAuditLogToPg(audit);
+    return created;
+  },
+
+  offboardEmployee(
+    targetId: string,
+    input: { lastWorkingDate: string; reason: string },
+    actorName: string,
+    actorRole: Role
+  ) {
+    const emp = db.employees.find((e) => e.id === targetId);
+    if (!emp) throw new NotFoundError("Employee not found.");
+    if (emp.status === "Offboarding" || emp.status === "Inactive") {
+      throw new ConflictError("Employee is already offboarding or inactive.");
+    }
+    emp.status = "Offboarding";
+    db.onboardingCases.unshift({
+      id: `off-${Date.now()}`,
+      employeeName: emp.name,
+      employeeCode: emp.employeeCode,
+      title: emp.title,
+      department: emp.department,
+      type: "Offboarding",
+      targetDate: input.lastWorkingDate,
+      items: [
+        { id: `off-item-${Date.now()}-1`, title: "Revoke SSO & API Tokens", owner: "IT", completed: false, dueLabel: input.lastWorkingDate },
+        { id: `off-item-${Date.now()}-2`, title: "Final Payroll & Exit Interview", owner: "HR", completed: false, dueLabel: input.lastWorkingDate },
+      ],
+    });
+    void persistEmployeeToPg(emp);
+    const audit = recordAuditEvent({
+      actorName,
+      actorRole,
+      action: "EMPLOYEE_OFFBOARDED",
+      targetEntity: `Employee:${emp.id} (${input.lastWorkingDate})`,
+      metadataBadge: "Security",
+    });
+    void persistAuditLogToPg(audit);
+    return emp;
   },
 
   changeEmployeeRole(
@@ -256,6 +367,123 @@ export const hrmsService = {
 
   listPayrollRuns() {
     return db.payrollRuns;
+  },
+
+  async executePayrollRun(
+    input: { periodLabel: string; payDate: string; idempotencyKey?: string },
+    actorName: string,
+    actorRole: Role
+  ) {
+    const key = input.idempotencyKey || input.periodLabel;
+    const existing = db.payrollRuns.find(
+      (r) => r.idempotencyKey === key || r.periodLabel === input.periodLabel
+    );
+    if (existing) {
+      return { run: existing, deduplicated: true };
+    }
+
+    const activeEmployees = db.employees.filter((e) => e.status !== "Inactive");
+    let grossTotal = 0;
+    let deductionsTotal = 0;
+    let netTotal = 0;
+
+    // Try delegating calculation to Python Decimal Payroll Engine when configured
+    if (config.payrollServiceUrl) {
+      try {
+        const res = await fetch(`${config.payrollServiceUrl}/api/v1/payroll/batch`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            period_label: input.periodLabel,
+            employees: activeEmployees.map((emp) => ({
+              employee_id: emp.id,
+              employee_name: emp.name,
+              base_salary_annual: String(emp.baseSalary ?? 90000),
+              overtime_hours: "0",
+              unpaid_leave_days: "0",
+            })),
+          }),
+          signal: AbortSignal.timeout(4000),
+        });
+        if (res.ok) {
+          const batch = (await res.json()) as {
+            total_gross: string;
+            total_deductions: string;
+            total_net: string;
+          };
+          grossTotal = Number(batch.total_gross);
+          deductionsTotal = Number(batch.total_deductions);
+          netTotal = Number(batch.total_net);
+        }
+      } catch {
+        // Safe deterministic fallback if Python payroll service is offline
+      }
+    }
+
+    const newPayslips = activeEmployees.map((emp) => {
+      const monthlyCents = Math.round(((emp.baseSalary ?? 90000) / 12) * 100);
+      const deductionCents = Math.round(monthlyCents * 0.25);
+      const netCents = monthlyCents - deductionCents;
+      const gross = monthlyCents / 100;
+      const deductions = deductionCents / 100;
+      const net = netCents / 100;
+      return {
+        id: `ps-${Date.now()}-${emp.id}`,
+        employeeId: emp.id,
+        employeeName: emp.name,
+        employeeCode: emp.employeeCode,
+        department: emp.department,
+        title: `${input.periodLabel} Payslip`,
+        periodLabel: input.periodLabel,
+        payDate: input.payDate,
+        grossPay: gross,
+        totalDeductions: deductions,
+        netPay: net,
+        currency: "USD",
+        lineItems: [
+          { label: "Base Salary", amount: gross, category: "earning" as const },
+          { label: "Statutory Tax & Benefits", amount: deductions, category: "deduction" as const },
+        ],
+      };
+    });
+
+    if (grossTotal === 0 && newPayslips.length > 0) {
+      grossTotal = Number(newPayslips.reduce((s, p) => s + p.grossPay, 0).toFixed(2));
+      deductionsTotal = Number(newPayslips.reduce((s, p) => s + p.totalDeductions, 0).toFixed(2));
+      netTotal = Number(newPayslips.reduce((s, p) => s + p.netPay, 0).toFixed(2));
+    }
+
+    const run = {
+      id: `pr-${Date.now()}`,
+      periodLabel: input.periodLabel,
+      payDate: input.payDate,
+      employeeCount: activeEmployees.length,
+      grossTotal,
+      deductionsTotal,
+      netTotal,
+      status: "Pending Approval" as const,
+      idempotencyKey: key,
+    };
+
+    db.payrollRuns.unshift(run);
+    db.payslips.unshift(...newPayslips);
+    void persistPayrollRunToPg(run, newPayslips);
+    void enqueueBackgroundJob({
+      type: "bank_export",
+      payload: { payrollRunId: run.id, periodLabel: run.periodLabel },
+      idempotencyKey: `bank-export-${key}`,
+    });
+
+    const audit = recordAuditEvent({
+      actorName,
+      actorRole,
+      action: "EXECUTED_PAYROLL_RUN",
+      targetEntity: `PayrollRun:${run.id} (${run.periodLabel})`,
+      metadataBadge: "Payroll",
+    });
+    void persistAuditLogToPg(audit);
+
+    return { run, deduplicated: false };
   },
 
   approvePayrollRun(id: string, actorName: string, actorRole: Role) {

@@ -94,6 +94,7 @@ cd apps/analytics && python -m pytest -v
 
 ## Documentation & Runbooks
 
+- [Architecture, Database ER & Data-Flow Diagrams](docs/architecture-and-diagrams.md)
 - [OpenAPI 3.1 Specification](docs/openapi.yaml)
 - [Postman Collection](docs/postman_collection.json)
 - [MCP Tool JSON Schemas](docs/mcp-tools-schema.json)

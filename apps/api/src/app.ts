@@ -2,8 +2,10 @@ import cors from "cors";
 import express from "express";
 import helmet from "helmet";
 import { config } from "./lib/config";
+import { checkDatabaseHealth } from "./lib/db";
 import { sendSuccess } from "./lib/envelope";
 import { apiMetrics } from "./lib/metrics";
+import { checkRedisHealth } from "./lib/redis";
 import { globalErrorHandler, notFoundHandler } from "./middleware/error-handler";
 import { requestIdMiddleware } from "./middleware/request-id";
 import { aiRouter } from "./routes/ai.routes";
@@ -31,8 +33,21 @@ export function createApp() {
     return sendSuccess(res, { status: "ok", service: "peoplecore-api" }, 200);
   });
 
-  app.get("/ready", (_req, res) => {
-    return sendSuccess(res, { status: "ready", store: "in-memory" }, 200);
+  app.get("/ready", async (_req, res) => {
+    const [database, redis] = await Promise.all([
+      checkDatabaseHealth(),
+      checkRedisHealth(),
+    ]);
+    return sendSuccess(
+      res,
+      {
+        status: "ready",
+        store: database.mode,
+        database,
+        redis,
+      },
+      200
+    );
   });
 
   app.get("/metrics", (_req, res) => {

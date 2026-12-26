@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -59,8 +59,14 @@ const NAV_GROUPS = [
 export default function AppShellLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, switchRole, logout } = useAuth();
+  const { user, isAuthenticated, isLoading, switchRole, logout } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      router.replace("/login");
+    }
+  }, [isLoading, isAuthenticated, router]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -87,6 +93,14 @@ export default function AppShellLayout({ children }: { children: React.ReactNode
 
   const activeRole: UserRole = user?.role ?? "Employee";
 
+  if (isLoading || !isAuthenticated) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-sm font-medium">
+        Redirecting to sign in...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen flex bg-slate-50">
       {/* Mobile overlay */}
@@ -106,9 +120,11 @@ export default function AppShellLayout({ children }: { children: React.ReactNode
         {/* Brand */}
         <div className="h-16 px-4 flex items-center justify-between border-b border-slate-800/80">
           <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-9 w-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-              <Users className="h-5 w-5" />
-            </div>
+            <img
+              src="/peoplecore-logo.png"
+              alt="PeopleCore"
+              className="h-9 w-9 rounded-xl object-cover shrink-0 shadow-sm bg-white"
+            />
             {!collapsed && (
               <span className="text-lg font-bold tracking-tight text-white truncate">
                 PeopleCore
@@ -214,7 +230,7 @@ export default function AppShellLayout({ children }: { children: React.ReactNode
           <div className="flex items-center gap-2.5">
             {/* Role Switcher Pill */}
             <select
-              aria-label="Switch demo role"
+              aria-label="Switch workspace role"
               value={activeRole}
               onChange={(e) => switchRole(e.target.value as UserRole)}
               className="text-xs font-semibold px-3 py-1.5 rounded-full border border-brand-200 bg-brand-50 text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500"
@@ -323,7 +339,7 @@ export default function AppShellLayout({ children }: { children: React.ReactNode
         {/* Footer */}
         <footer className="no-print border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-2">
           <span>PeopleCore HRMS Platform</span>
-          <span>Synthetic demo workspace • Ready for live API integration</span>
+          <span>Enterprise Workforce, Attendance &amp; Payroll</span>
         </footer>
       </div>
 
