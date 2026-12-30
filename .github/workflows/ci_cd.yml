@@ -277,7 +277,7 @@ jobs:
           EC2_HOST: ${{ secrets.EC2_HOST }}
           EC2_USER: ${{ secrets.EC2_USER }}
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/srv/apps/peoplecore' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH || '/opt/apps/peoplecore' }}
         run: |
           if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
             echo "Missing EC2_HOST or EC2_SSH_KEY secret."
@@ -317,4 +317,4 @@ jobs:
 
       - name: Verify Live HTTPS Health Check
         run: |
-          curl -fsS --retry 5 --retry-delay 5 https://peoplecore.gatego.in/health
+          curl -fsS --retry 5 --retry-delay 5 https://peoplecore.ashx.site/health
